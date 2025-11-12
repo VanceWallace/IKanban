@@ -1,7 +1,7 @@
 'use client'
 
 import { Task } from '@/lib/types'
-import { Trash2, MessageSquare, ChevronRight } from 'lucide-react'
+import { Trash2, MessageSquare, ChevronRight, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
 import clsx from 'clsx'
 
@@ -10,6 +10,7 @@ interface TaskCardProps {
   isDragging?: boolean
   onDelete: () => void
   onEdit: () => void
+  onGeneratePrompt?: () => void
 }
 
 export function TaskCard({
@@ -17,6 +18,7 @@ export function TaskCard({
   isDragging = false,
   onDelete,
   onEdit,
+  onGeneratePrompt,
 }: TaskCardProps) {
   return (
     <motion.div
@@ -67,17 +69,35 @@ export function TaskCard({
         )}
         {!task.notes.length && <div />}
 
-        {/* Edit Button */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            onEdit()
-          }}
-          className="flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-2"
-        >
-          Edit
-          <ChevronRight size={14} />
-        </button>
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2">
+          {/* AI Generate Button */}
+          {onGeneratePrompt && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onGeneratePrompt()
+              }}
+              className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:text-purple-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-1.5"
+              title="Generate AI prompt"
+            >
+              <Sparkles size={14} />
+              AI
+            </button>
+          )}
+
+          {/* Edit Button */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onEdit()
+            }}
+            className="flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-2"
+          >
+            Edit
+            <ChevronRight size={14} />
+          </button>
+        </div>
       </div>
     </motion.div>
   )

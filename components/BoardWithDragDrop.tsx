@@ -16,7 +16,7 @@ import { ColumnComponent } from './ColumnComponent'
 import { TaskModal } from './TaskModal'
 import { useBoard } from '@/lib/hooks/useBoard'
 import { Task, ColorOption } from '@/lib/types'
-import { Plus, Settings } from 'lucide-react'
+import { Plus, Settings, Sparkles } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export function BoardWithDragDrop() {
@@ -38,6 +38,7 @@ export function BoardWithDragDrop() {
   const [isAddingColumn, setIsAddingColumn] = useState(false)
   const [newColumnTitle, setNewColumnTitle] = useState('')
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [generatingPromptFor, setGeneratingPromptFor] = useState<string | null>(null)
 
   // Configure drag sensors
   const sensors = useSensors(
@@ -123,6 +124,41 @@ export function BoardWithDragDrop() {
     }
   }
 
+  const handleGeneratePrompt = useCallback(async (task: Task) => {
+    setGeneratingPromptFor(task.id)
+
+    try {
+      const response = await fetch('/api/generate-prompt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: task.title }),
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to generate prompt')
+      }
+
+      const data = await response.json()
+
+      // Update the task with the generated prompt in the description
+      updateTask(task.id, {
+        ...task,
+        description: data.prompt,
+      })
+
+      // Show success notification (you could add a toast here)
+      alert('AI prompt generated successfully! Check the card description.')
+    } catch (error) {
+      console.error('Error generating prompt:', error)
+      alert(error instanceof Error ? error.message : 'Failed to generate prompt')
+    } finally {
+      setGeneratingPromptFor(null)
+    }
+  }, [updateTask])
+
   const columns = Object.values(boardState.columns).sort(
     (a, b) =>
       new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -195,12 +231,14 @@ export function BoardWithDragDrop() {
                       onAddTask={addTask}
                       onDeleteTask={deleteTask}
                       onEditTask={handleEditTask}
+                      onGeneratePrompt={handleGeneratePrompt}
                       onDeleteColumn={deleteColumn}
                       onRenameColumn={(columnId, newTitle) =>
                         updateColumn(columnId, { title: newTitle })
                       }
                       isDragActive={activeId !== null}
                       activeId={activeId}
+                      generatingPromptFor={generatingPromptFor}
                     />
                   </motion.div>
                 ))}
@@ -290,11 +328,13 @@ function ColumnComponentWithDnd({
   onAddTask,
   onDeleteTask,
   onEditTask,
+  onGeneratePrompt,
   onDeleteColumn,
   onRenameColumn,
   columnColor,
   isDragActive,
   activeId,
+  generatingPromptFor,
 }: any) {
   const [isAddingTask, setIsAddingTask] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
@@ -382,6 +422,8 @@ function ColumnComponentWithDnd({
                 isDragging={activeId === task.id}
                 onDelete={() => onDeleteTask(task.id)}
                 onEdit={() => onEditTask(task)}
+                onGeneratePrompt={() => onGeneratePrompt(task)}
+                isGenerating={generatingPromptFor === task.id}
               />
             ))}
           </AnimatePresence>
@@ -449,11 +491,15 @@ function DraggableTaskCard({
   isDragging,
   onDelete,
   onEdit,
+  onGeneratePrompt,
+  isGenerating,
 }: {
   task: Task
   isDragging: boolean
   onDelete: () => void
   onEdit: () => void
+  onGeneratePrompt?: () => void
+  isGenerating?: boolean
 }) {
   return (
     <motion.div
@@ -513,15 +559,35 @@ function DraggableTaskCard({
         )}
         {!task.notes.length && <div />}
 
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            onEdit()
-          }}
-          className="flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-2"
-        >
-          Edit
-        </button>
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2">
+          {/* AI Generate Button */}
+          {onGeneratePrompt && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onGeneratePrompt()
+              }}
+              disabled={isGenerating}
+              className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:text-purple-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              title={isGenerating ? 'Generating...' : 'Generate AI prompt'}
+            >
+              <Sparkles size={14} className={isGenerating ? 'animate-spin' : ''} />
+              {isGenerating ? 'AI...' : 'AI'}
+            </button>
+          )}
+
+          {/* Edit Button */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onEdit()
+            }}
+            className="flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 opacity-0 group-hover:opacity-100 transition-all hover:gap-2"
+          >
+            Edit
+          </button>
+        </div>
       </div>
     </motion.div>
   )
